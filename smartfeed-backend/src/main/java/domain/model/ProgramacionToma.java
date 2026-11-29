@@ -38,12 +38,12 @@ public class ProgramacionToma {
     @NotNull
     @Min(value = 1)
     @Column(name = "numero_toma", nullable = false)
-    private Integer numeroToma = 1;
+    private Byte numeroToma = 1;
 
     @NotNull
     @Min(value = 1)
     @Column(name = "total_tomas_dia", nullable = false)
-    private Integer totalTomasDia = 1;
+    private Byte totalTomasDia = 1;
 
     // Auditoría zootécnica: congelan los valores del cálculo matemático
     @NotNull
@@ -84,8 +84,8 @@ public class ProgramacionToma {
     public ProgramacionToma(
             LotePeces lotePeces,
             LocalDate fechaProgramada,
-            Integer numeroToma,
-            Integer totalTomasDia,
+            Byte numeroToma,
+            Byte totalTomasDia,
             BigDecimal biomasaCalculoKg,
             BigDecimal pesoMedioCalculoG,
             BigDecimal temperaturaCalculoC,
