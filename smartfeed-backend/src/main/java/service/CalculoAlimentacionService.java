@@ -1,18 +1,74 @@
 package service;
 
+import domain.model.EstadoOrden;
 import domain.model.LotePeces;
+import domain.model.ProgramacionToma;
 import domain.model.RegistroTemperatura;
 import dto.CalculoRacionDTO;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import repository.ProgramacionTomaRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class CalculoAlimentacionService {
 
     private static final BigDecimal PESO_SACO_KG = new BigDecimal("25.0");
+
+    private final ProgramacionTomaRepository programacionTomaRepository;
+
+    /**
+     * Genera y persiste en base de datos las órdenes de alimentación
+     * para un lote de peces en una fecha dada
+     */
+    @Transactional
+    public List<ProgramacionToma> generarOrdenesDiarias(LotePeces lote, RegistroTemperatura registroTemp, LocalDate fechaProgramada) {
+        if (fechaProgramada == null) {
+            fechaProgramada = LocalDate.now();
+        }
+        // Control para evitar duplicar faenas en el mismo día
+        List<ProgramacionToma> existentes = programacionTomaRepository.findByLotePecesAndFechaProgramada(lote, fechaProgramada);
+        if (!existentes.isEmpty()) {
+            throw new IllegalStateException("Ya existen órdenes de alimentación programada para el lote"
+            + lote.getCodigoLote() + " en la fecha" +  fechaProgramada);
+        }
+
+        // Ejecutar el cálculo
+        CalculoRacionDTO calculo = calcularRacionDiaria(lote, registroTemp);
+
+        //Crear una entidad ProgramcionToma po cada lance diario
+        List<ProgramacionToma> ordenesAGuardar = new ArrayList<>();
+        byte totalTomas = calculo.getTotalTomasDia().byteValue();
+
+        for (byte i = 1; i <= totalTomas; i++) {
+            ProgramacionToma orden = new ProgramacionToma();
+            orden.setLotePeces(lote);
+            orden.setFechaProgramada(fechaProgramada);
+            orden.setNumeroToma(i);
+            orden.setTotalTomasDia(totalTomas);
+
+            orden.setBiomasaCalculoKg(calculo.getBiomasaCalculoKg());
+            orden.setPesoMedioCalculoG(calculo.getPesoMedioCalculoG());
+            orden.setTemperaturaCalculoC(calculo.getTemperaturaCalculoC());
+            orden.setTasaSfrPorc(calculo.getTasaSfrPorc());
+            orden.setRacionTeoricaKg(calculo.getRacionTeoricaKg());
+            orden.setSacosProgramados(calculo.getSacosPorToma());
+            orden.setEstadoOrden(EstadoOrden.PENDIENTE);
+
+            ordenesAGuardar.add(orden);
+        }
+
+        //Guardar todas las tomas en una única transacción
+        return programacionTomaRepository.saveAll(ordenesAGuardar);
+
+    }
 
     /**
      * Calcula la ración para un lote de peces dada la temperatura del agua

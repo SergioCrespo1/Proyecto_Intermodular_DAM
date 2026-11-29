@@ -1,26 +1,42 @@
 package service;
 
 import dto.CalculoRacionDTO;
+import domain.model.EstadoOrden;
 import domain.model.LotePeces;
+import domain.model.ProgramacionToma;
 import domain.model.RegistroTemperatura;
-import org.junit.jupiter.api.BeforeEach;
+import repository.ProgramacionTomaRepository;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 
 @DisplayName("Tests del Motor Zootécnico: CalculoAlimentacionService")
+@ExtendWith(MockitoExtension.class)
+
 class CalculoAlimentacionServiceTest {
 
-    private CalculoAlimentacionService calculoService;
+    @Mock
+    private ProgramacionTomaRepository programacionTomaRepository;
 
-    @BeforeEach
-    void setUp() {
-        calculoService = new CalculoAlimentacionService();
-    }
+    @InjectMocks
+    private CalculoAlimentacionService calculoService;
 
     @Nested
     @DisplayName("1. Pruebas de cálculo de ración completa")
@@ -29,7 +45,7 @@ class CalculoAlimentacionServiceTest {
         @Test
         @DisplayName("Debe calcular correctamente la ración para lote de doradas adultas (180g a 19.5°C)")
         void debeCalcularRacionDiariaCorrectamente_LoteAdulto() {
-            // GIVEN: Lote de 40.000 doradas de 180 g (7.200 kg de biomasa) a 19.5 °C
+            // Lote de 40.000 doradas de 180 g (7.200 kg de biomasa) a 19.5 °C
             LotePeces lote = new LotePeces();
             lote.setIdLotePeces(1);
             lote.setCodigoLote("LOTE-DOR-2026-A");
@@ -40,10 +56,10 @@ class CalculoAlimentacionServiceTest {
             RegistroTemperatura regTemp = new RegistroTemperatura();
             regTemp.setTemperaturaC(new BigDecimal("19.50"));
 
-            // WHEN: Ejecutamos el cálculo del motor
+            // Ejecutamos el cálculo del motor
             CalculoRacionDTO dto = calculoService.calcularRacionDiaria(lote, regTemp);
 
-            // THEN: Verificamos los resultados zootécnicos
+            // Verificamos los resultados zootécnicos
             assertNotNull(dto);
             assertEquals("LOTE-DOR-2026-A", dto.getCodigoLote());
             assertEquals(new BigDecimal("7200.00"), dto.getBiomasaCalculoKg());
@@ -120,7 +136,63 @@ class CalculoAlimentacionServiceTest {
     }
 
     @Nested
-    @DisplayName("4. Validaciones y gestión de errores de negocio")
+    @DisplayName("4. Pruebas de persistencia de órdenes con Mockito")
+    class PersistenciaOrdenesTests {
+
+        @Test
+        @DisplayName("Debe persistir 2 tomas en estado PENDIENTE para un lote juvenil (80g)")
+        void debePersistirOrdenesCorrectamente_LoteJuvenil() {
+
+            LotePeces lote = new LotePeces();
+            lote.setIdLotePeces(10);
+            lote.setCodigoLote("LOTE-JUV-01");
+            lote.setEstadoLote(LotePeces.EstadoLote.EN_ENGORDE);
+            lote.setPesoMedioActualG(new BigDecimal("80.00"));
+            lote.setBiomasaActualKg(new BigDecimal("4000.00"));
+
+            RegistroTemperatura regTemp = new RegistroTemperatura();
+            regTemp.setTemperaturaC(new BigDecimal("19.00"));
+
+            LocalDate fecha = LocalDate.now();
+
+            when(programacionTomaRepository.findByLotePecesAndFechaProgramada(lote, fecha))
+                    .thenReturn(Collections.emptyList());
+
+            when(programacionTomaRepository.saveAll(anyList()))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            List<ProgramacionToma> resultado = calculoService.generarOrdenesDiarias(lote, regTemp, fecha);
+
+            assertEquals(2, resultado.size());
+            assertEquals((byte) 1, resultado.get(0).getNumeroToma());
+            assertEquals((byte) 2, resultado.get(1).getNumeroToma());
+
+            assertEquals(EstadoOrden.PENDIENTE, resultado.get(0).getEstadoOrden());
+            assertEquals(EstadoOrden.PENDIENTE, resultado.get(1).getEstadoOrden());
+
+            verify(programacionTomaRepository).saveAll(anyList());
+        }
+
+        @Test
+        @DisplayName("Debe lanzar excepción si ya existen órdenes programadas hoy para ese lote")
+        void debeLanzarExcepcion_SiYaExistenOrdenesHoy() {
+
+            LotePeces lote = new LotePeces();
+            lote.setCodigoLote("LOTE-TEST");
+
+            LocalDate fecha = LocalDate.now();
+
+            when(programacionTomaRepository.findByLotePecesAndFechaProgramada(lote, fecha))
+                    .thenReturn(List.of(new ProgramacionToma()));
+
+            assertThrows(IllegalStateException.class, () ->
+                    calculoService.generarOrdenesDiarias(lote, new RegistroTemperatura(), fecha)
+            );
+        }
+    }
+
+    @Nested
+    @DisplayName("5. Validaciones y gestión de errores de negocio")
     class ValidacionesTests {
 
         @Test
