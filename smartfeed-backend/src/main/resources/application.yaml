@@ -5,6 +5,11 @@ spring:
   application:
     name: smartfeed-backend
 
+  #Para desactivar Spring Scurity temporalmente dureante el desarrollo
+  autoconfigure:
+    exclude:
+    - org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
+
   # Habilitación de Virtual Threads (Java 21 - Project Loom)
   threads:
     virtual:
@@ -29,8 +34,12 @@ spring:
     hibernate:
       # Validamos que las entidades coincidan con las tablas físicas sin modificarlas
       ddl-auto: validate
+      # RM - He añadido estas dos lineas para que MySQL en Docker respete los nombres de tabla en MAYUS
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
     show-sql: true
     properties:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
+
