@@ -5,6 +5,11 @@ spring:
   application:
     name: smartfeed-backend
 
+  #Para desactivar Spring Scurity temporalmente dureante el desarrollo
+  autoconfigure:
+    exclude:
+    - org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
+
   # Habilitación de Virtual Threads (Java 21 - Project Loom)
   threads:
     virtual:
@@ -37,3 +42,4 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
+
