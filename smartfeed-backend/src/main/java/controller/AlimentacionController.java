@@ -1,11 +1,10 @@
 package controller;
 
+import domain.model.*;
 import dto.CalculoAlimentacionRequest;
 import dto.CalculoRacionDTO;
-import domain.model.EstadoOrden;
-import domain.model.LotePeces;
-import domain.model.ProgramacionToma;
-import domain.model.RegistroTemperatura;
+import dto.RegistroConsumoResponseDTO;
+import dto.SincronizacionConsumoDTO;
 import repository.ProgramacionTomaRepository;
 import service.CalculoAlimentacionService;
 import jakarta.persistence.EntityNotFoundException;
@@ -16,6 +15,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import service.ConsumoService;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -28,6 +29,7 @@ public class AlimentacionController {
     private final CalculoAlimentacionService calculoAlimentacionService;
     private final ProgramacionTomaRepository programacionTomaRepository;
     private final EntityManager entityManager; // Para obtener la referencia del lote sin acoplar repositorios ajenos
+    private final ConsumoService consumoService;
 
     /**
      * Simulación zootécnica: calcula raciones y sacos sin persistir en base de datos.
@@ -79,6 +81,33 @@ public class AlimentacionController {
                         .findByFechaProgramadaAndEstadoOrden(fechaConsulta, EstadoOrden.PENDIENTE);
 
                 return ResponseEntity.ok(pendientes);
+    }
+
+    /**
+     * Consulta los lotes de pienso ordenados por fecha de caducidad (FEFO).
+     * GET /api/v1/alimentacion/lotes-fefo/{idPienso}
+     */
+
+     @GetMapping("/lotes-fefo/{idPienso}")
+    public ResponseEntity<List<LotePienso>> obtenerLotesFEFO(
+            @PathVariable Integer idPienso
+    ) {
+        return ResponseEntity.ok(consumoService.obtenerLotesDisponiblesFEFO(idPienso));
+    }
+
+    /**
+     * Sincroniza una toma ejecutada desde el barco, descuenta stock y actualiza biomasa.
+     * POST /api/v1/alimentacion/sincronizar
+     */
+
+    @PostMapping("/sincronizar")
+    public ResponseEntity<RegistroConsumoResponseDTO> sincronizarConsumo(
+            @Valid @RequestBody SincronizacionConsumoDTO request
+    ) {
+        RegistroConsumoResponseDTO respuesta =
+                consumoService.sincronizarConsumo(request);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
     }
 }
 
