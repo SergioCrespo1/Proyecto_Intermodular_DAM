@@ -2,7 +2,7 @@ package domain.model;
 
 public enum RolUsuario {
     ADMIN,
-    TEC_OFICINA,
+    TECNICO_OFICINA,
     MARINERO,
     BUZO
 }
