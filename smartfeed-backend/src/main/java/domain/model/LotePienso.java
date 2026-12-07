@@ -12,6 +12,8 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 @Entity
 @Table(name = "LOTE_PIENSO")
 @Getter
@@ -33,6 +35,7 @@ public class LotePienso {
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_pienso", nullable = false)
+    @JsonIgnore
     private Pienso pienso;
 
     @NotNull

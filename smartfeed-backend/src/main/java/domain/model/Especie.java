@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 public class Especie {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_especie")
     private Integer idEspecie;
 
     @NotBlank
